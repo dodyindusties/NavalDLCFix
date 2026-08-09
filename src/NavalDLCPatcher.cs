@@ -1,9 +1,7 @@
 using HarmonyLib;
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Reflection.Emit;
 using TaleWorlds.Library;
 
 namespace NavalDLCFix
@@ -18,11 +16,13 @@ namespace NavalDLCFix
         {
             try
             {
-                // Setup logging
+                // Setup logging - use Bannerlord's ModLogs directory
+                string documentsPath = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
                 _logPath = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+                    documentsPath,
                     "Mount and Blade II Bannerlord",
-                    "Logs",
+                    "Configs",
+                    "ModLogs",
                     "NavalDLCFix.log"
                 );
 
@@ -52,9 +52,9 @@ namespace NavalDLCFix
                     return;
                 }
 
-                // Apply transpiler patch
-                var transpiler = typeof(NavalDLCMobilePartyAIModelPatch).GetMethod("Transpiler");
-                _harmonyInstance.Patch(methodInfo, transpiler: new HarmonyMethod(transpiler));
+                // Apply prefix patch - this runs before the method
+                var prefixMethod = typeof(NavalDLCMobilePartyAIModelPatch).GetMethod("Prefix");
+                _harmonyInstance.Patch(methodInfo, prefix: new HarmonyMethod(prefixMethod));
 
                 LogMessage("✓ Harmony patches successfully applied");
                 LogMessage("Listening for null owner parties...");
@@ -85,36 +85,38 @@ namespace NavalDLCFix
         }
     }
 
-    // Patch class - doesn't need to reference NavalDLC types
+    // Patch class - uses Prefix instead of Transpiler
     public class NavalDLCMobilePartyAIModelPatch
     {
-        // Transpiler that injects a null check at the start of the method
-        public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        // Prefix runs BEFORE the original method
+        // If it returns false, the original method is skipped
+        public static bool Prefix(object mobileParty)
         {
-            var codes = new List<CodeInstruction>(instructions);
-            
-            // Find the first instruction that loads the first parameter (mobileParty)
-            // and insert our null checks before any property access
-            var newCodes = new List<CodeInstruction>();
-            bool injected = false;
-
-            foreach (var code in codes)
+            try
             {
-                // Inject check at the very beginning
-                if (!injected && code.opcode == OpCodes.Ldarg_1) // Load mobileParty (arg 1, after 'this')
+                // Get the Owner property
+                var ownerProperty = mobileParty.GetType().GetProperty("Owner");
+                if (ownerProperty == null)
+                    return true; // Property not found, run original method
+                
+                var owner = ownerProperty.GetValue(mobileParty);
+                
+                // If owner is null, skip processing
+                if (owner == null)
                 {
-                    // Insert null checks for party properties
-                    newCodes.Add(new CodeInstruction(OpCodes.Ldarg_1)); // Load mobileParty
-                    newCodes.Add(CodeInstruction.LoadField(typeof(object), nameof(object)));
-                    newCodes.Add(new CodeInstruction(OpCodes.Brfalse_S, codes.Count - 1)); // If null, skip to end
-                    
-                    injected = true;
+                    var nameProperty = mobileParty.GetType().GetProperty("Name");
+                    var partyName = nameProperty?.GetValue(mobileParty)?.ToString() ?? "Unknown";
+                    NavalDLCPatcher.OnNullOwnerPartyDetected(partyName);
+                    return false; // Skip the original method
                 }
-
-                newCodes.Add(code);
+                
+                return true; // Owner exists, run original method
             }
-
-            return newCodes.AsEnumerable();
+            catch (Exception ex)
+            {
+                NavalDLCPatcher.LogMessage($"Error in prefix: {ex.Message}");
+                return true; // On error, run original method
+            }
         }
     }
 }
