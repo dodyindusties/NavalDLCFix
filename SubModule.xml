@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Module>
+  <Name value="NavalDLC Null Owner Fix"/>
+  <Id value="NavalDLCNullOwnerFix"/>
+  <Version value="v1.0.0"/>
+  <DefaultModule value="false"/>
+  <SingleplayerModule value="true"/>
+  <MultiplayerModule value="false"/>
+  <DependedModules>
+    <DependedModule Id="Bannerlord.Harmony"/>
+    <DependedModule Id="NavalDLC"/>
+  </DependedModules>
+  <SubModuleClassType value="NavalDLCFix.SubModule"/>
+  <Assemblies>
+    <Assembly value="NavalDLCFix.dll"/>
+  </Assemblies>
+  <Xmls/>
+</Module>

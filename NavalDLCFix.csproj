@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <AssemblyName>NavalDLCFix</AssemblyName>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Bannerlord.ModuleManager" Version="1.0.12" />
+    <PackageReference Include="Bannerlord.Harmony" Version="2.4.2.248" />
+  </ItemGroup>
+
+</Project>
